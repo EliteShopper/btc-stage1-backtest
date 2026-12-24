@@ -64,3 +64,28 @@ To inspect the 146 production fee-drag skips without changing the frozen signals
 | Hypothetical net PF with all costs / net return / max DD | 0.022 / -24.54% / 24.54% |
 
 This indicates a weak positive pre-fee payoff ratio in the hypothetical sample (gross PF about 1.20), below the 1.25 PF threshold and nearly flat after removing the three best winners. Full modeled costs make the hypothetical net outcome materially negative. The production result remains only 2 fills, net PF 0.790, with the trade-count and net-PF gates failed; this diagnostic does not change HOLD. Results are saved in `out/fee_diagnostic_1h_trend_15m_reclaim_oos.csv` and ignored per-trade diagnostic fills in `out/trades_1h_trend_15m_reclaim_fee_diag.csv`.
+
+## Frozen daily trend-continuation experiment
+
+Before evaluating this variant, the following rules were fixed: on a UTC daily close, enter long when close is above SMA200, SMA50 is above SMA200, and close exceeds the previous 20 completed daily candles' highest high. Use a 1.5 ATR14 initial stop, fixed 2R target, and exit on a daily close below EMA20; hold overnight with the existing 0.5x swing size. Keep the existing fee-drag screen, Coinbase maker/taker fees, slippage, long-only spot sizing, weekday/federal-holiday and Friday-swing exclusions, 15-minute macro blackout, and Stage 1 gates.
+
+The chronological split is fixed at training/history 2023-12-24 through 2025-12-22 and OOS 2025-12-23 through 2026-12-22 (end exclusive 2026-12-23). Use only `events.csv`; do not load `events_future_unverified.csv`. This is not a pristine holdout: the available 2023-2026 history and final-year market period were already inspected in prior strategy research. Therefore any result is exploratory and cannot establish a clean independent validation; truly untouched evidence would require future data.
+
+The frozen rules are recorded before the one-time OOS run. OOS measurements and each unchanged gate are appended below after evaluation.
+
+### Frozen daily breakout OOS result
+
+| Measurement | Result |
+|---|---:|
+| Daily candles: history / OOS | 730 / 365 |
+| `events.csv` rows: history / OOS | 62 / 32 |
+| Signals / fee-drag skips / executable fills | 1 / 0 / 1 |
+| Exit | 1 stop |
+| Gross PF / net PF | 0.00 / 0.00 |
+| Net return / max drawdown | -0.25% / 0.25% |
+| Trades gate (`>=50`) | FAIL |
+| Net PF gate (`>1.25`) | FAIL |
+| Max drawdown gate (`<10%`) | PASS |
+| Overall Stage 1 | FAIL |
+
+This is a chronological test of the frozen rule, not a pristine independent holdout because this final-year period was previously inspected in broader strategy research. It also produces only one fill, so no inference of durable edge is justified. The run used the production fee-drag filter and all modeled costs; no fee-bypass diagnostic was used. HOLD remains in force. Results are saved in `out/daily_trend_breakout_oos_summary.csv`; the single fill is in the ignored `out/trades_daily_trend_breakout_oos.csv`.

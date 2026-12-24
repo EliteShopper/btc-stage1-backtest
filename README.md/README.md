@@ -33,3 +33,5 @@ Run `python summarize_results.py` to generate `out/stage1_report.md`; the Markdo
 `python research_reclaim_oos.py --events events.csv` evaluates one separate hypothesis on a fixed OOS window (2025-12-23 through 2026-12-22). It uses the same fees, slippage, fee-drag filter, macro blackout, and Stage 1 gates; `events_future_unverified.csv` is never loaded. The result is written to `out/hypothesis_1h_trend_15m_reclaim_oos.csv`.
 
 `python diagnose_reclaim_gross_oos.py --events events.csv` reports gross outcomes for that same frozen OOS variant. It runs the normal production path and a separately labeled hypothetical path that bypasses only the fee-drag skip for diagnostics; the production default, costs, and gates are unchanged. Hypothetical fills are not executable or gate-passing results.
+
+`python research_daily_breakout_oos.py --events events.csv` tests a separate, frozen daily trend-continuation rule on the same chronological OOS dates. The period is not a pristine holdout because prior strategy research inspected this history; see `stage1_audit.md` for the limitation and outcome.

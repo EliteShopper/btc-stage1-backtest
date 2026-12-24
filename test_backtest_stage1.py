@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 import summarize_results
 import research_reclaim_oos as reclaim_oos
+import research_daily_breakout_oos as daily_breakout_oos
 
 
 class FeeSensitivityTests(unittest.TestCase):
@@ -128,6 +129,29 @@ class ReclaimOosTests(unittest.TestCase):
         self.assertEqual(len(diagnostic_trades), 1)
         self.assertEqual(diagnostic_trades.iloc[0]["reason"], "target")
         self.assertEqual(diagnostic_info["fee_skips"], 1)
+
+
+class DailyBreakoutOosTests(unittest.TestCase):
+    def test_daily_breakout_uses_prior_completed_twenty_day_high(self):
+        index = pd.date_range("2023-12-24T00:00:00Z", periods=229, freq="1D")
+        close = np.arange(100.0, 100.0 + len(index))
+        candles = pd.DataFrame(
+            {
+                "open": close - 0.2,
+                "high": close + 0.2,
+                "low": close - 0.5,
+                "close": close,
+                "volume": np.ones(len(close)),
+            },
+            index=index,
+        )
+        entry_ok, stop, exit_sig, flat, _ = daily_breakout_oos.daily_breakout_signals(
+            candles, None, backtest.Cfg()
+        )
+        self.assertTrue(entry_ok[-1])
+        self.assertLess(stop[-1], candles.close.iloc[-1])
+        self.assertFalse(exit_sig[-1])
+        self.assertFalse(flat[-1])
 
 
 if __name__ == "__main__":
