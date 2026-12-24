@@ -43,3 +43,24 @@ One separate hypothesis was frozen before evaluation: 1-hour EMA50 above EMA200,
 | Overall Stage 1 | FAIL |
 
 This single frozen evaluation does not pass: the OOS trade count is far below 50 and net PF is below 1.25. No parameter tuning was performed after observing the result. The result file is `out/hypothesis_1h_trend_15m_reclaim_oos.csv`; the detailed fills are in the ignored `out/trades_1h_trend_15m_reclaim_oos.csv`.
+
+### Gross-edge diagnostic (not a Stage 1 run)
+
+To inspect the 146 production fee-drag skips without changing the frozen signals or exits, a separate diagnostic path allowed hypothetical fills past the fee-drag filter while retaining the same 0.40% maker / 0.60% taker fees, 5 bps market-fill slippage, risk sizing, and exit simulation. The production path still applies the fee filter by default; only the diagnostic script opts into the explicit bypass. These fills are not executable and do not qualify for Stage 1 gates. The engine-weighted gross PF uses the engine's cost-aware sizing and net-equity compounding; the equal-weight gross PF is an additional return-ratio cross-check.
+
+| Measurement | Diagnostic result |
+|---|---:|
+| Production signals / fee skips / executable fills | 148 / 146 / 2 |
+| Production gross PF / net PF | inf / 0.790 |
+| Hypothetical fills after single-position constraints | 117 |
+| Production-eligible signals not considered while hypothetical positions were open | 31 |
+| Hypothetical gross wins / losses | 50 / 67 |
+| Hypothetical engine-weighted gross PF | 1.213 |
+| Hypothetical equal-weight gross PF | 1.197 |
+| Exit reasons: stop / flat / target | 55 / 41 / 21 |
+| Engine-weighted gross PF excluding top 1 / top 3 winners | 1.129 / 1.004 |
+| Equal-weight gross PF excluding top 1 / top 3 winners | 1.121 / 1.005 |
+| Top 3 share of positive gross returns | 16.1% |
+| Hypothetical net PF with all costs / net return / max DD | 0.022 / -24.54% / 24.54% |
+
+This indicates a weak positive pre-fee payoff ratio in the hypothetical sample (gross PF about 1.20), below the 1.25 PF threshold and nearly flat after removing the three best winners. Full modeled costs make the hypothetical net outcome materially negative. The production result remains only 2 fills, net PF 0.790, with the trade-count and net-PF gates failed; this diagnostic does not change HOLD. Results are saved in `out/fee_diagnostic_1h_trend_15m_reclaim_oos.csv` and ignored per-trade diagnostic fills in `out/trades_1h_trend_15m_reclaim_fee_diag.csv`.

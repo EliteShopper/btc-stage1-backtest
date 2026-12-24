@@ -5,6 +5,7 @@ from contextlib import redirect_stdout
 from io import StringIO
 
 import backtest_stage1 as backtest
+import numpy as np
 import pandas as pd
 import summarize_results
 import research_reclaim_oos as reclaim_oos
@@ -93,6 +94,40 @@ class ReclaimOosTests(unittest.TestCase):
             reclaim_oos.align_hourly_state(state, closes).tolist(),
             [False, True, True],
         )
+
+    def test_fee_filter_is_enforced_by_default_and_bypass_is_explicitly_diagnostic(self):
+        index = pd.date_range("2026-01-05T15:00:00Z", periods=3, freq="15min")
+        candles = pd.DataFrame(
+            {
+                "open": [100.0, 100.0, 100.0],
+                "high": [100.2, 100.2, 101.1],
+                "low": [99.9, 99.8, 100.4],
+                "close": [100.0, 100.0, 101.0],
+            },
+            index=index,
+        )
+        inputs = (
+            "fee-check",
+            candles,
+            900,
+            np.array([True, False, False]),
+            np.array([99.5, 99.5, 99.5]),
+            np.zeros(3, dtype=bool),
+            np.zeros(3, dtype=bool),
+            backtest.Cfg(),
+            False,
+            True,
+            np.array(index.date),
+        )
+        production_trades, production_info = backtest.run_strategy(*inputs)
+        diagnostic_trades, diagnostic_info = backtest.run_strategy(
+            *inputs, diagnostic_include_fee_skips=True
+        )
+        self.assertTrue(production_trades.empty)
+        self.assertEqual(production_info["fee_skips"], 1)
+        self.assertEqual(len(diagnostic_trades), 1)
+        self.assertEqual(diagnostic_trades.iloc[0]["reason"], "target")
+        self.assertEqual(diagnostic_info["fee_skips"], 1)
 
 
 if __name__ == "__main__":

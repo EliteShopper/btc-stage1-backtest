@@ -171,7 +171,8 @@ class Cal:
 
 
 # ----------------------------------------------------------------- simulator
-def run_strategy(name, df, tf, entry_ok, stop, exit_sig, flat, cfg, swing, intraday, day, once_per_day=False):
+def run_strategy(name, df, tf, entry_ok, stop, exit_sig, flat, cfg, swing, intraday, day,
+                 once_per_day=False, *, diagnostic_include_fee_skips=False):
     o, h, l, c = (df[k].to_numpy() for k in ("open", "high", "low", "close"))
     n = len(df)
     raw, taken_days = [], set()
@@ -188,7 +189,8 @@ def run_strategy(name, df, tf, entry_ok, stop, exit_sig, flat, cfg, swing, intra
         target = c[i] + cfg.rr * (c[i] - st)
         if cfg.maker + cfg.taker > 0.5 * (target / c[i] - 1):
             fee_skips += 1
-            continue
+            if not diagnostic_include_fee_skips:
+                continue
         taken_days.add(day[i])
         ef = c[i] * (1 + cfg.slip)
         xr = xf = reason = fee = None
