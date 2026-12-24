@@ -1,0 +1,2 @@
+hypothesis,train_start_utc,oos_start_utc,oos_end_exclusive_utc,signals,fee_drag_skips,trades,pf_gross,pf_net,max_dd_pct,net_return_pct,gate_trades,gate_pf,gate_mdd,STAGE1,maker_fee,taker_fee,slippage_per_market_fill
+1H EMA50>EMA200; 15m EMA21 pullback/reclaim; 1.5 ATR stop; fixed 2R target,2023-12-24T00:00:00+00:00,2025-12-23T00:00:00+00:00,2026-12-23T00:00:00+00:00,148,146,2,inf,0.7900853831440685,0.25598554611651575,-0.05384400757501018,FAIL,FAIL,PASS,FAIL,0.004,0.006,0.0005

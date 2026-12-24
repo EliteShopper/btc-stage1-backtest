@@ -1,0 +1,99 @@
+import os
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from io import StringIO
+
+import backtest_stage1 as backtest
+import pandas as pd
+import summarize_results
+import research_reclaim_oos as reclaim_oos
+
+
+class FeeSensitivityTests(unittest.TestCase):
+    def test_flag_distinguishes_fee_erased_gross_edge_from_net_edge(self):
+        cfg = backtest.Cfg()
+        self.assertEqual(
+            backtest.fee_sensitivity_flag({"trades": 10, "pf_gross": 1.5, "pf_net": 1.1}, cfg),
+            "GROSS_EDGE_ERASED_BY_FEES",
+        )
+        self.assertEqual(
+            backtest.fee_sensitivity_flag({"trades": 10, "pf_gross": 1.5, "pf_net": 1.3}, cfg),
+            "NET_PF_ABOVE_THRESHOLD",
+        )
+
+    def test_flag_handles_no_edge_and_no_trades(self):
+        cfg = backtest.Cfg()
+        self.assertEqual(
+            backtest.fee_sensitivity_flag({"trades": 10, "pf_gross": 1.0, "pf_net": 0.5}, cfg),
+            "NO_GROSS_EDGE",
+        )
+        self.assertEqual(
+            backtest.fee_sensitivity_flag({"trades": 0, "pf_gross": float("nan"), "pf_net": float("nan")}, cfg),
+            "NO_TRADES",
+        )
+
+
+class OutputFilenameTests(unittest.TestCase):
+    def test_sanitizes_strategy_labels_and_preserves_existing_names(self):
+        self.assertEqual(
+            backtest.safe_output_path("out", "trades_3a_Pullback_RSI<35.csv"),
+            os.path.join("out", "trades_3a_Pullback_RSIlt35.csv"),
+        )
+
+    def test_strips_path_components_and_windows_invalid_characters(self):
+        path = backtest.safe_output_path("out", r"..\evil:name?.csv")
+        self.assertEqual(path, os.path.join("out", "evil_name.csv"))
+        self.assertEqual(os.path.dirname(path), "out")
+
+
+class EventDataTests(unittest.TestCase):
+    def test_future_events_are_warned_and_excluded_at_data_end(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = os.path.join(temp_dir, "events.csv")
+            pd.DataFrame(
+                {"datetime_utc": ["2026-12-22T13:30:00Z", "2026-12-24T13:30:00Z"]}
+            ).to_csv(path, index=False)
+            output = StringIO()
+            with redirect_stdout(output):
+                events = backtest.load_events(path, before="2026-12-23T00:00:00Z")
+        self.assertEqual(events.tolist(), [pd.Timestamp("2026-12-22T13:30:00Z")])
+        self.assertIn("ignoring 1 event(s)", output.getvalue())
+
+    def test_future_only_event_file_has_no_usable_dates(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = os.path.join(temp_dir, "events.csv")
+            pd.DataFrame(
+                {"datetime_utc": ["2026-12-24T13:30:00Z"]}
+            ).to_csv(path, index=False)
+            output = StringIO()
+            with redirect_stdout(output):
+                events = backtest.load_events(path, before="2026-12-23T00:00:00Z")
+        self.assertTrue(events.empty)
+        self.assertIn("ignoring 1 event(s)", output.getvalue())
+
+
+class MarkdownReportTests(unittest.TestCase):
+    def test_pipe_table_escapes_pipes_and_renders_missing_cells(self):
+        table = summarize_results.markdown_table(
+            pd.DataFrame({"run": ["a|b"], "value": [float("nan")]})
+        )
+        self.assertEqual(
+            table,
+            "| run | value |\n| --- | --- |\n| a\\|b |  |",
+        )
+
+
+class ReclaimOosTests(unittest.TestCase):
+    def test_hourly_state_is_only_available_after_its_close(self):
+        hourly_index = pd.date_range("2026-01-01T09:00:00Z", periods=2, freq="1h")
+        closes = pd.date_range("2026-01-01T09:15:00Z", periods=3, freq="45min")
+        state = pd.Series([True, False], index=hourly_index)
+        self.assertEqual(
+            reclaim_oos.align_hourly_state(state, closes).tolist(),
+            [False, True, True],
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

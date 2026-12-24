@@ -1,0 +1,33 @@
+# BTC Stage 1 Backtest Desk
+
+Rules-based spot BTC research and backtesting pipeline aligned with Desk Ruleset v1 (Coinbase Advanced reference venue, long-only, 1.0x).
+
+- Current Stage: Stage 1 - Research & Backtest (FAIL - do not advance to Stage 2)
+- Capital Scope: $1.50 starting equity (Tier 0) to $3,000 cap; simulated at $1,000 in backtest
+- Fee & Cost Model: 0.40% maker / 0.60% taker, 5 bps slippage per market fill (capped at 15 bps), 1.0% round-trip fee-drag filter
+- Stage 1 Gates: trades >= 50, net_pf > 1.25, max_dd_pct < 10%
+- Summary diagnostic: `fee_sensitivity_flag` compares gross and net PF against the unchanged 1.25 threshold; it does not affect `STAGE1`.
+
+## Latest Results (Coinbase OHLCV)
+
+| Run | Signals | Fee-Drag Skips | Trades | Win Rate % | Gross PF | Net PF | Max DD % | Net Return % | Stage 1 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|:---:|
+| 1_ORB_15m | 1643 | 1599 | 44 | 18.18 | 1.34 | 0.16 | 8.94 | -8.94 | FAIL |
+| 2a_EMA_15m_intraday | 120 | 92 | 28 | 10.71 | 1.65 | 0.05 | 5.71 | -5.71 | FAIL |
+| 2b_EMA_1H_swing | 36 | 3 | 33 | 21.21 | 0.89 | 0.24 | 3.75 | -3.75 | FAIL |
+| 3a_Pullback_RSI<35 | 3 | 0 | 3 | 0.00 | 0.00 | 0.00 | 0.75 | -0.75 | FAIL |
+| 3b_Pullback_RSI<40 | 16 | 0 | 16 | 25.00 | 0.67 | 0.47 | 1.92 | -1.57 | FAIL |
+
+`fee_sensitivity_flag` reports `GROSS_EDGE_ERASED_BY_FEES` when gross PF exceeds 1.25 but net PF does not, `NET_PF_ABOVE_THRESHOLD` when net PF exceeds 1.25, `NO_GROSS_EDGE` when gross PF does not exceed 1.25, or `NO_TRADES`. The trade-count, net-PF, and drawdown gates remain independent and unchanged.
+
+## Event-date hygiene
+
+`events.csv` contains the historical rows supplied for this audit (through 2026-12-10). `events_future_unverified.csv` holds the 32 supplied 2027 rows; it is not loaded by the backtest. The source and verification status of either file are not established by this repository. Verify future dates against the official calendars before manually promoting them into `events.csv`. The backtest also warns and excludes any event at or after the candle-data end, preventing future rows accidentally added to the active file from affecting that run.
+
+## Audit report
+
+Run `python summarize_results.py` to generate `out/stage1_report.md`; the Markdown table is rendered without the optional `tabulate` package. Trade-level audit findings and unvalidated hypotheses are recorded in `stage1_audit.md`.
+
+## Frozen OOS hypothesis
+
+`python research_reclaim_oos.py --events events.csv` evaluates one separate hypothesis on a fixed OOS window (2025-12-23 through 2026-12-22). It uses the same fees, slippage, fee-drag filter, macro blackout, and Stage 1 gates; `events_future_unverified.csv` is never loaded. The result is written to `out/hypothesis_1h_trend_15m_reclaim_oos.csv`.
