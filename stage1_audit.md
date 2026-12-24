@@ -89,3 +89,25 @@ The frozen rules are recorded before the one-time OOS run. OOS measurements and 
 | Overall Stage 1 | FAIL |
 
 This is a chronological test of the frozen rule, not a pristine independent holdout because this final-year period was previously inspected in broader strategy research. It also produces only one fill, so no inference of durable edge is justified. The run used the production fee-drag filter and all modeled costs; no fee-bypass diagnostic was used. HOLD remains in force. Results are saved in `out/daily_trend_breakout_oos_summary.csv`; the single fill is in the ignored `out/trades_daily_trend_breakout_oos.csv`.
+
+## Exploratory 15-pair daily portfolio
+
+The frozen daily rule was run from 2024-01-01 through 2026-12-22 on the full pre-window volume-ranked universe: BTC-USD, ETH-USD, SOL-USD, AVAX-USD, LINK-USD, ADA-USD, MATIC-USD, RNDR-USD, INJ-USD, LTC-USD, FET-USD, OP-USD, XLM-USD, DOT-USD, and ICP-USD. The ranking uses the 2023-10-03 through 2023-12-31 average daily close-times-base-volume proxy recorded in `research_multiasset_daily_oos.py`. The period is exploratory and non-pristine because prior BTC work inspected the same broader history.
+
+The portfolio used $1,000 starting equity, 0.5% risk per trade, 20% per-asset exposure, 50% total exposure, and at most two open positions. Same-close signal collisions use descending pre-window volume proxy, then alphabetical ticker. The frozen SMA50/SMA200 and prior-20-day-high entry, 1.5 ATR14 stop, 2R target, EMA20 close exit, maker/taker fees, market slippage, fee-drag filter, and `events.csv` exclusions were retained. No rows from `events_future_unverified.csv` were loaded. MATIC-USD and RNDR-USD were retained; at each final candle any open position would be force-closed at that candle's close with taker fees and slippage, after which that pair stops signaling.
+
+| Aggregate result | Value |
+|---|---:|
+| Signals / fee skips / capacity skips | 125 / 0 / 71 |
+| Fills / closed trades | 54 / 54 |
+| Exits: stop / target / EMA20 / forced delisting / data end | 29 / 16 / 9 / 0 / 0 |
+| Gross PF / net PF | 1.006 / 0.761 |
+| Gross return / net return | +0.085% / -3.871% |
+| Fees / modeled slippage | $36.88 / $2.68 |
+| Closed-trade max drawdown | 6.325% |
+| Trades gate (`>=50`) | PASS |
+| Net PF gate (`>1.25`) | FAIL |
+| Max drawdown gate (`<10%`) | PASS |
+| Overall Stage 1 | FAIL — HOLD |
+
+No position was open at the final MATIC or RNDR candle, so the forced-delisting exit count was zero. The unchanged net-PF gate fails; this exploratory result does not advance the project beyond HOLD. The exact aggregate row is saved in `out/multiasset_daily_oos_summary.csv`; all 15 per-pair metrics, including signals, fee/capacity skips, fills, exit counts, fees, gross/net PF, return contributions, and drawdown contributions, are in `out/multiasset_daily_oos_per_pair.csv`. Detailed fills are in `out/multiasset_daily_oos_trades.csv` and are intentionally excluded from version control.

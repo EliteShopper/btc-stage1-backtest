@@ -10,6 +10,7 @@ import pandas as pd
 import summarize_results
 import research_reclaim_oos as reclaim_oos
 import research_daily_breakout_oos as daily_breakout_oos
+import research_multiasset_daily_oos as multiasset_daily_oos
 
 
 class FeeSensitivityTests(unittest.TestCase):
@@ -152,6 +153,140 @@ class DailyBreakoutOosTests(unittest.TestCase):
         self.assertLess(stop[-1], candles.close.iloc[-1])
         self.assertFalse(exit_sig[-1])
         self.assertFalse(flat[-1])
+
+
+class MultiAssetDailyOosTests(unittest.TestCase):
+    def test_candidate_priority_uses_volume_then_alphabetical_ticker(self):
+        self.assertEqual(
+            multiasset_daily_oos.prioritize_candidates(
+                ["B-USD", "C-USD", "A-USD"],
+                {"A-USD": 10.0, "B-USD": 10.0, "C-USD": 20.0},
+            ),
+            ["C-USD", "A-USD", "B-USD"],
+        )
+
+    def test_delisted_position_closes_at_final_candle_and_stops_signaling(self):
+        index = pd.date_range("2024-01-01T00:00:00Z", periods=3, freq="1D")
+        candles = pd.DataFrame(
+            {
+                "open": [100.0, 100.0, 100.0],
+                "high": [101.0, 101.0, 125.0],
+                "low": [99.0, 99.0, 80.0],
+                "close": [100.0, 100.0, 100.0],
+                "volume": [1.0, 1.0, 1.0],
+            },
+            index=index,
+        )
+        signals = {
+            "A-USD": {
+                "entry_ok": np.array([True, True, True]),
+                "stop": np.array([90.0, 90.0, 90.0]),
+                "exit_sig": np.array([False, False, False]),
+            }
+        }
+        cfg = backtest.Cfg()
+        cfg.start_equity = 1000.0
+        cfg.risk_pct = 0.005
+        aggregate, per_pair, trades = multiasset_daily_oos.simulate_portfolio(
+            {"A-USD": candles},
+            signals,
+            volume_proxy={"A-USD": 1.0},
+            cfg=cfg,
+            start=index[0],
+            end=index[-1] + pd.Timedelta(days=1),
+            delisted_final_dates={"A-USD": index[-1]},
+        )
+        self.assertEqual(aggregate["fills"], 1)
+        self.assertEqual(aggregate["exit_forced_delist"], 1)
+        self.assertEqual(per_pair.iloc[0]["signals"], 1)
+        self.assertEqual(trades.iloc[0]["reason"], "forced_delist")
+        self.assertGreater(trades.iloc[0]["total_fee_usd"], 0)
+        self.assertEqual(trades.iloc[0]["exit_time"], index[-1])
+        self.assertEqual(trades.iloc[0]["exit_raw"], candles.close.iloc[-1])
+        self.assertAlmostEqual(
+            trades.iloc[0]["exit_fill"],
+            candles.close.iloc[-1] * (1 - cfg.slip),
+        )
+        self.assertAlmostEqual(
+            trades.iloc[0]["exit_fee_usd"],
+            trades.iloc[0]["quantity"]
+            * trades.iloc[0]["exit_fill"]
+            * cfg.taker,
+        )
+
+    def test_same_close_collision_uses_volume_priority_with_one_open_slot(self):
+        index = pd.date_range("2024-01-01T00:00:00Z", periods=3, freq="1D")
+        candles = pd.DataFrame(
+            {
+                "open": [100.0, 100.0, 100.0],
+                "high": [101.0, 101.0, 101.0],
+                "low": [99.0, 99.0, 99.0],
+                "close": [100.0, 100.0, 100.0],
+                "volume": [1.0, 1.0, 1.0],
+            },
+            index=index,
+        )
+        frames = {"A-USD": candles.copy(), "B-USD": candles.copy()}
+        signals = {
+            product: {
+                "entry_ok": np.array([True, False, False]),
+                "stop": np.array([90.0, 90.0, 90.0]),
+                "exit_sig": np.array([False, False, False]),
+            }
+            for product in frames
+        }
+        cfg = backtest.Cfg()
+        cfg.start_equity = 1000.0
+        aggregate, per_pair, _ = multiasset_daily_oos.simulate_portfolio(
+            frames,
+            signals,
+            volume_proxy={"A-USD": 10.0, "B-USD": 20.0},
+            cfg=cfg,
+            start=index[0],
+            end=index[-1] + pd.Timedelta(days=1),
+            delisted_final_dates={},
+            max_positions=1,
+        )
+        self.assertEqual(aggregate["fills"], 1)
+        self.assertEqual(
+            per_pair.loc[per_pair["product"] == "B-USD", "fills"].iloc[0], 1
+        )
+        self.assertEqual(
+            per_pair.loc[per_pair["product"] == "A-USD", "capacity_skips"].iloc[0],
+            1,
+        )
+
+    def test_fee_drag_filter_skips_unviable_entry(self):
+        index = pd.date_range("2024-01-01T00:00:00Z", periods=3, freq="1D")
+        candles = pd.DataFrame(
+            {
+                "open": [100.0, 100.0, 100.0],
+                "high": [100.1, 100.1, 100.1],
+                "low": [99.9, 99.9, 99.9],
+                "close": [100.0, 100.0, 100.0],
+                "volume": [1.0, 1.0, 1.0],
+            },
+            index=index,
+        )
+        signals = {
+            "A-USD": {
+                "entry_ok": np.array([True, False, False]),
+                "stop": np.array([99.5, 99.5, 99.5]),
+                "exit_sig": np.array([False, False, False]),
+            }
+        }
+        aggregate, _, trades = multiasset_daily_oos.simulate_portfolio(
+            {"A-USD": candles},
+            signals,
+            volume_proxy={"A-USD": 1.0},
+            start=index[0],
+            end=index[-1] + pd.Timedelta(days=1),
+            delisted_final_dates={},
+        )
+        self.assertEqual(aggregate["signals"], 1)
+        self.assertEqual(aggregate["fee_skips"], 1)
+        self.assertEqual(aggregate["fills"], 0)
+        self.assertTrue(trades.empty)
 
 
 if __name__ == "__main__":

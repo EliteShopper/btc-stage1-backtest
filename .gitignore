@@ -5,6 +5,7 @@ __pycache__/
 .pytest_cache/
 cache/
 out/trades_*.csv
+out/multiasset_daily_oos_trades.csv
 *.log
 Thumbs.db
 Desktop.ini
